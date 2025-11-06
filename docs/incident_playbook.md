@@ -3,16 +3,20 @@
 ## 1. Alert Receipt
 
 - Notification arrives via Slack/email/webhook from SecWatch.
-- Confirm alert metadata: rule, offending IP, timestamp, incident file path.
+- Confirm alert metadata: severity, rule, offending IP, timestamp, incident file path.
+- If alerted via Slack, use the _Acknowledge_ button once you take ownership; use _Escalate_ to trigger the next-level workflow when needed. (Buttons point to in-progress automation—confirm they are wired before relying on them.)
 
 ## 2. Initial Triage
 
 1. Access the incident record:
-   ```bash
-   sudo cat /var/security_incidents/<incident_id>.json
-   ```
+ ```bash
+  sudo cat /var/security_incidents/<incident_id>.json
+  ```
 2. Determine if the source IP belongs to a trusted network. If internal, escalate immediately to security engineering.
 3. Review associated log entries to confirm malicious behavior.
+4. Prioritise follow-up based on severity:
+   - **Critical/High** – Immediate containment and escalation.
+   - **Medium/Low** – Monitor, collect context, and schedule review unless behaviour escalates.
 
 ## 3. Containment
 

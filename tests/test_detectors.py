@@ -54,3 +54,24 @@ def test_status_rule_detects_threshold():
     assert engine.check(base_entry) == []
     incidents = engine.check(base_entry)
     assert len(incidents) == 1
+
+
+def test_detector_respects_custom_field():
+    cfg = [
+        {
+            "name": "scanner_user_agent",
+            "pattern": "sqlmap",
+            "threshold": 1,
+            "field": "user_agent",
+        }
+    ]
+    engine = DetectorEngine(cfg)
+    entry = {
+        "ip": "9.9.9.9",
+        "request": "GET / HTTP/1.1",
+        "status": 200,
+        "user_agent": "sqlmap/1.6",
+    }
+
+    incidents = engine.check(entry)
+    assert len(incidents) == 1

@@ -54,22 +54,37 @@ class BanExecutor:
         now = self.clock()
         state = self._banned.get(ip)
         if state and state.expiry > now:
-            logger.debug("IP %s already banned until %s", ip, time.ctime(state.expiry))
+            logger.debug(
+                "IP %s already banned until %s",
+                ip,
+                time.ctime(state.expiry),
+            )
             return False
 
         command = _build_command(self.ban_command, ip)
         if not command:
-            logger.info("No ban command configured; would ban %s (%s)", ip, reason)
+            logger.info(
+                "No ban command configured; would ban %s (%s)",
+                ip,
+                reason,
+            )
             return False
 
         logger.info("Banning IP %s (%s) via %s", ip, reason, command)
         try:
             subprocess.run(command, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as exc:
-            logger.error("Ban command failed for %s: %s", ip, exc.stderr or exc)
+            logger.error(
+                "Ban command failed for %s: %s",
+                ip,
+                exc.stderr or exc,
+            )
             return False
 
-        self._banned[ip] = BanState(expiry=now + self.ttl_seconds, last_reason=reason)
+        self._banned[ip] = BanState(
+            expiry=now + self.ttl_seconds,
+            last_reason=reason,
+        )
         return True
 
     def unban(self, ip: str) -> bool:
@@ -82,7 +97,11 @@ class BanExecutor:
         try:
             subprocess.run(command, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as exc:
-            logger.error("Unban command failed for %s: %s", ip, exc.stderr or exc)
+            logger.error(
+                "Unban command failed for %s: %s",
+                ip,
+                exc.stderr or exc,
+            )
             return False
 
         self._banned.pop(ip, None)
@@ -91,7 +110,9 @@ class BanExecutor:
     def expire(self) -> None:
         """Remove expired bans without unbanning automatically."""
         now = self.clock()
-        expired = [ip for ip, state in self._banned.items() if state.expiry <= now]
+        expired = [
+            ip for ip, state in self._banned.items() if state.expiry <= now
+        ]
         for ip in expired:
             logger.debug("Ban expired for %s", ip)
             self._banned.pop(ip, None)

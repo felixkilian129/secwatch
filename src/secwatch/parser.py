@@ -10,8 +10,10 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger(__name__)
 
 _COMMON_LOG_PATTERN = re.compile(
-    r'^(?P<ip>\S+) (?P<ident>\S+) (?P<authuser>\S+) \[(?P<timestamp>[^\]]+)\] '
-    r'"(?P<request>[^"]*)" (?P<status>\d{3}) (?P<size>\S+)(?: "(?P<referrer>[^"]*)" "(?P<user_agent>[^"]*)")?'
+    r"^(?P<ip>\S+) (?P<ident>\S+) (?P<authuser>\S+) "
+    r"\[(?P<timestamp>[^\]]+)\] "
+    r'"(?P<request>[^"]*)" (?P<status>\d{3}) (?P<size>\S+)'
+    r'(?: "(?P<referrer>[^"]*)" "(?P<user_agent>[^"]*)")?'
 )
 
 _TIME_FORMATS = [

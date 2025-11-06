@@ -7,7 +7,8 @@ SecWatch is an on-host security screening agent that monitors web server logs, d
 - Real-time parsing of web access logs with rotation awareness.
 - Pluggable detection rules (regex-based and status burst detection).
 - Incident storage in JSON for easy ingestion into central systems.
-- Notification helpers for email, Slack, or generic webhooks.
+- Notification helpers for email, Slack (Block Kit with severity colour coding + ack/escalate buttons—links currently placeholders), or generic webhooks.
+- Severity-tagged alerts for faster triage and prioritisation.
 - Optional automated containment via configurable ban/unban commands.
 
 ## Quick Start

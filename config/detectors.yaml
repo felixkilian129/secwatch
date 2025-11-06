@@ -1,19 +1,70 @@
 # Baseline detectors used by SecWatch. Tune thresholds per environment.
+# Notes:
+#   - Adjust thresholds/window_seconds to match typical traffic volume.
+#   - Set cooldown_seconds if you want to suppress repeated alerts from the same IP.
 
 - name: suspicious_path
   description: Detect attempts to access known sensitive files.
-  pattern: "(\\.env|phpinfo\\.php|composer(\\.json)?|config(\\.php)?|server\\.js|\\.git|wp-login\\.php)"
+  pattern: >-
+    (\.env|phpinfo\.php|composer(\.json)?|config(\.php)?|server\.js|\.git|wp-login\.php)
   threshold: 1
   window_seconds: 300
+  severity: high
 
 - name: suspicious_status
   description: Burst of server-side errors from same IP.
   status_codes: [500, 502, 503]
   threshold: 5
   window_seconds: 120
+  cooldown_seconds: 900
+  severity: medium
 
 - name: brute_force_login
   description: Repeated login attempts on common CMS paths.
-  pattern: "(wp-login\\.php|administrator/index\\.php|user/login)"
+  pattern: >-
+    (wp-login\.php|administrator/index\.php|user/login|/wp-json/jwt-auth/v1/token)
   threshold: 10
   window_seconds: 600
+  cooldown_seconds: 1800
+  severity: high
+
+- name: sql_injection_probe
+  description: Common SQL injection payload indicators.
+  pattern: >-
+    (union(\s+all)?\s+select|sleep\()|\b(and|or)\s+\d+\s*=\s*\d+|information_schema
+  threshold: 2
+  window_seconds: 120
+  severity: high
+
+- name: lfi_rfi_probe
+  description: Local/remote file inclusion attempts.
+  pattern: >-
+    (\.\./|%2e%2e/|etc/passwd|php://|https?://).*?(\.log|\?|=)
+  threshold: 1
+  window_seconds: 300
+  severity: high
+
+- name: command_injection_probe
+  description: Shell command injection keywords.
+  pattern: >-
+    (;|\||&&|\$\().*(wget|curl|nc|bash|python|perl|powershell)
+  threshold: 1
+  window_seconds: 300
+  severity: high
+
+- name: suspicious_user_agent
+  description: Known scanner / brute-force tool user agents.
+  pattern: >-
+    (sqlmap|acunetix|dirbuster|nikto|nessus|wpscan|masscan|nmap)
+  threshold: 3
+  window_seconds: 600
+  severity: medium
+  field: user_agent
+
+- name: suspicious_method
+  description: Rare HTTP methods often used during reconnaissance.
+  pattern: >-
+    ^\s*(TRACE|TRACK|DEBUG|PROPFIND|OPTIONS)\b
+  threshold: 2
+  window_seconds: 300
+  severity: medium

@@ -36,16 +36,26 @@ class LogTailer:
         """Continuously read new lines and invoke *callback* for each line."""
         while not self._stop_event.is_set():
             try:
-                with self.path.open("r", encoding="utf-8", errors="replace") as handle:
+                with self.path.open(
+                    "r",
+                    encoding="utf-8",
+                    errors="replace",
+                ) as handle:
                     if self.seek_end:
                         handle.seek(0, os.SEEK_END)
                     self._current_inode = self._get_inode(self.path)
                     self._loop(handle, callback)
             except FileNotFoundError:
-                logger.warning("Log file %s not found; retrying", self.path)
+                logger.warning(
+                    "Log file %s not found; retrying",
+                    self.path,
+                )
                 time.sleep(self.poll_interval)
             except Exception:
-                logger.exception("Unexpected error while tailing %s", self.path)
+                logger.exception(
+                    "Unexpected error while tailing %s",
+                    self.path,
+                )
                 time.sleep(self.poll_interval)
 
     def _loop(self, handle, callback: Callable[[str], None]) -> None:
@@ -72,7 +82,11 @@ class LogTailer:
             return True
 
         inode = self._get_inode(self.path)
-        if inode is not None and self._current_inode is not None and inode != self._current_inode:
+        if (
+            inode is not None
+            and self._current_inode is not None
+            and inode != self._current_inode
+        ):
             return True
 
         return False

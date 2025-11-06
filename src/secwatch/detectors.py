@@ -22,11 +22,14 @@ class RuleConfig:
     status_codes: Optional[List[int]] = None
     description: str = ""
     severity: str = "medium"
+    field: str = "request"
 
 
 @dataclasses.dataclass
 class RuleState:
-    events: Deque[float] = dataclasses.field(default_factory=collections.deque)
+    events: Deque[float] = dataclasses.field(
+        default_factory=collections.deque
+    )
     last_alert: Optional[float] = None
 
 
@@ -37,7 +40,11 @@ class DetectorRule:
         self.config = config
         self.state: Dict[str, RuleState] = {}
 
-    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+    def evaluate(
+        self,
+        entry: Dict[str, Any],
+        now: float,
+    ) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
 
     def _get_state(self, key: str) -> RuleState:
@@ -52,15 +59,26 @@ class DetectorRule:
 
     def _is_cooldown_active(self, state: RuleState, now: float) -> bool:
         cooldown = self.config.cooldown_seconds or self.config.window_seconds
-        return state.last_alert is not None and now - state.last_alert < cooldown
+        return (
+            state.last_alert is not None
+            and now - state.last_alert < cooldown
+        )
 
-    def _build_incident(self, entry: Dict[str, Any], hits: int, now: float) -> Dict[str, Any]:
+    def _build_incident(
+        self,
+        entry: Dict[str, Any],
+        hits: int,
+        now: float,
+    ) -> Dict[str, Any]:
         timestamp = entry.get("timestamp")
         iso_timestamp = None
         if timestamp:
             iso_timestamp = timestamp.isoformat()
         else:
-            iso_timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+            iso_timestamp = time.strftime(
+                "%Y-%m-%dT%H:%M:%SZ",
+                time.gmtime(now),
+            )
 
         return {
             "rule": self.config.name,
@@ -77,11 +95,19 @@ class DetectorRule:
 class PatternRule(DetectorRule):
     """Detect repeated pattern matches in request fields."""
 
-    def __init__(self, config: RuleConfig, matcher: Callable[[Dict[str, Any]], bool]) -> None:
+    def __init__(
+        self,
+        config: RuleConfig,
+        matcher: Callable[[Dict[str, Any]], bool],
+    ) -> None:
         super().__init__(config)
         self.matcher = matcher
 
-    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+    def evaluate(
+        self,
+        entry: Dict[str, Any],
+        now: float,
+    ) -> Optional[Dict[str, Any]]:
         ip = entry.get("ip")
         if not ip or not self.matcher(entry):
             return None
@@ -90,7 +116,9 @@ class PatternRule(DetectorRule):
         state.events.append(now)
         self._window_cleanup(state, now)
 
-        if len(state.events) >= self.config.threshold and not self._is_cooldown_active(state, now):
+        exceeded_threshold = len(state.events) >= self.config.threshold
+        cooldown = self._is_cooldown_active(state, now)
+        if exceeded_threshold and not cooldown:
             state.last_alert = now
             return self._build_incident(entry, len(state.events), now)
 
@@ -104,7 +132,11 @@ class StatusRule(DetectorRule):
         super().__init__(config)
         self.status_codes = set(config.status_codes or [])
 
-    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+    def evaluate(
+        self,
+        entry: Dict[str, Any],
+        now: float,
+    ) -> Optional[Dict[str, Any]]:
         ip = entry.get("ip")
         status = entry.get("status")
         if not ip or status not in self.status_codes:
@@ -114,7 +146,9 @@ class StatusRule(DetectorRule):
         state.events.append(now)
         self._window_cleanup(state, now)
 
-        if len(state.events) >= self.config.threshold and not self._is_cooldown_active(state, now):
+        exceeded_threshold = len(state.events) >= self.config.threshold
+        cooldown = self._is_cooldown_active(state, now)
+        if exceeded_threshold and not cooldown:
             state.last_alert = now
             return self._build_incident(entry, len(state.events), now)
 
@@ -124,7 +158,12 @@ class StatusRule(DetectorRule):
 class DetectorEngine:
     """Evaluate log entries against configured rules."""
 
-    def __init__(self, configs: List[Dict[str, Any]], *, clock: Optional[Callable[[], float]] = None) -> None:
+    def __init__(
+        self,
+        configs: List[Dict[str, Any]],
+        *,
+        clock: Optional[Callable[[], float]] = None,
+    ) -> None:
         self.rules: List[DetectorRule] = []
         self.clock = clock or time.time
         for cfg in configs:
@@ -138,11 +177,16 @@ class DetectorEngine:
                 name=cfg["name"],
                 threshold=int(cfg.get("threshold", 1)),
                 window_seconds=int(cfg.get("window_seconds", 300)),
-                cooldown_seconds=int(cfg["cooldown_seconds"]) if cfg.get("cooldown_seconds") else None,
+                cooldown_seconds=(
+                    int(cfg["cooldown_seconds"])
+                    if cfg.get("cooldown_seconds")
+                    else None
+                ),
                 pattern=cfg.get("pattern"),
                 status_codes=cfg.get("status_codes"),
                 description=cfg.get("description", ""),
                 severity=cfg.get("severity", "medium"),
+                field=str(cfg.get("field", "request")),
             )
         except KeyError as exc:
             logger.error("Invalid detector configuration: missing %s", exc)
@@ -155,9 +199,14 @@ class DetectorEngine:
                 logger.error("Invalid regex for rule %s", config.name)
                 return None
 
-            def matcher(entry: Dict[str, Any], *, _regex=regex) -> bool:
-                request = entry.get("request") or ""
-                return bool(_regex.search(request))
+            def matcher(
+                entry: Dict[str, Any],
+                *,
+                _regex=regex,
+                _field=config.field,
+            ) -> bool:
+                value = entry.get(_field) or ""
+                return bool(_regex.search(str(value)))
 
             return PatternRule(config, matcher)
 

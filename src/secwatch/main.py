@@ -21,7 +21,9 @@ LOGGER = logging.getLogger(__name__)
 DEFAULT_CONFIG_LOCATIONS = [
     Path("/etc/secwatch.yaml"),
     Path.cwd() / "config" / "secwatch.yaml",
-    Path(__file__).resolve().parent.parent / "config" / "secwatch.yaml.example",
+    Path(__file__).resolve().parent.parent
+    / "config"
+    / "secwatch.yaml.example",
 ]
 
 
@@ -33,7 +35,9 @@ def load_yaml(path: Path) -> Dict[str, Any]:
     try:
         import yaml  # type: ignore
     except ImportError as exc:  # pragma: no cover - environment dependent
-        raise ConfigError("PyYAML is required to load configuration files") from exc
+        raise ConfigError(
+            "PyYAML is required to load configuration files"
+        ) from exc
 
     with path.open("r", encoding="utf-8") as handle:
         return yaml.safe_load(handle) or {}
@@ -81,6 +85,8 @@ class SecWatchAgent:
             webhook_url=alert_cfg.get("webhook_url"),
             smtp_host=alert_cfg.get("smtp_host", "localhost"),
             smtp_port=int(alert_cfg.get("smtp_port", 25)),
+            slack_ack_url=alert_cfg.get("slack_ack_url"),
+            slack_escalate_url=alert_cfg.get("slack_escalate_url"),
         )
         ban_ttl = int(config.get("ban_ttl_seconds", 3600))
         self.ban_executor = BanExecutor(
@@ -94,16 +100,25 @@ class SecWatchAgent:
         self.tailer = LogTailer(logfile)
         self.errorlog = config.get("errorlog")
 
-    def _load_detectors_config(self, config: Dict[str, Any], config_path: Path) -> Iterable[Dict[str, Any]]:
+    def _load_detectors_config(
+        self,
+        config: Dict[str, Any],
+        config_path: Path,
+    ) -> Iterable[Dict[str, Any]]:
         detectors = config.get("detectors")
         if detectors:
             return detectors
 
-        detectors_path = resolve_path(config_path, config.get("detectors_config"))
+        detectors_path = resolve_path(
+            config_path,
+            config.get("detectors_config"),
+        )
         if detectors_path and detectors_path.exists():
             return load_yaml(detectors_path)  # type: ignore[return-value]
 
-        LOGGER.warning("No detectors configured; SecWatch will not raise incidents")
+        LOGGER.warning(
+            "No detectors configured; SecWatch will not raise incidents"
+        )
         return []
 
     def start(self) -> None:
@@ -119,7 +134,8 @@ class SecWatchAgent:
             signal.signal(signal.SIGTERM, self._handle_signal)
             signal.signal(signal.SIGINT, self._handle_signal)
 
-    def _handle_signal(self, signum, frame) -> None:  # pragma: no cover - signal handling
+    # pragma: no cover - signal handling
+    def _handle_signal(self, signum, frame) -> None:
         LOGGER.info("Received signal %s; stopping tailer", signum)
         self.tailer.stop()
 
@@ -139,16 +155,25 @@ class SecWatchAgent:
             result.storage_written = True
             result.context["path"] = str(path)
         except Exception:
-            LOGGER.exception("Failed to store incident %s", incident.get("rule"))
+            LOGGER.exception(
+                "Failed to store incident %s",
+                incident.get("rule"),
+            )
 
         try:
             delivered = self.notifier.notify(incident)
             result.notifications_sent = delivered
         except Exception:
-            LOGGER.exception("Failed to notify for incident %s", incident.get("rule"))
+            LOGGER.exception(
+                "Failed to notify for incident %s",
+                incident.get("rule"),
+            )
 
         try:
-            if self.ban_executor.ban(incident.get("ip"), incident.get("summary", "")):
+            if self.ban_executor.ban(
+                incident.get("ip"),
+                incident.get("summary", ""),
+            ):
                 result.banned = True
         except Exception:
             LOGGER.exception("Failed to ban %s", incident.get("ip"))

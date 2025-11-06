@@ -28,7 +28,10 @@
    sudo install -o secwatch -g secwatch -m 640 config/detectors.yaml /etc/secwatch-detectors.yaml
    sudoedit /etc/secwatch.yaml
    ```
-   Update log paths, alert settings, and ban command references (`/usr/local/bin/secwatch-ban.sh`).
+   Update log paths, alert settings, and ban command references (`/usr/local/bin/secwatch-ban.sh`). Provide `alert.slack_webhook` if Slack notifications are desired. Optional workflow URLs:
+   - `alert.slack_ack_url` – link to acknowledge the incident (e.g., internal ticket update endpoint).
+   - `alert.slack_escalate_url` – link to escalate (e.g., pager/ticket creation flow).
+   - _Note: These workflow endpoints are placeholders—wire them to your automation stack._
 
 4. **Ban Helper Scripts**
    ```bash

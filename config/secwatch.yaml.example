@@ -11,5 +11,7 @@ alert:
   email: admin@example.com
   slack_webhook: ""
   webhook_url: ""
+  slack_ack_url: ""
+  slack_escalate_url: ""
 detectors_config: config/detectors.yaml
 log_level: INFO
