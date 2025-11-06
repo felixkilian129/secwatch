@@ -5,6 +5,9 @@
 - Notification arrives via Slack/email/webhook from SecWatch.
 - Confirm alert metadata: severity, rule, offending IP, timestamp, incident file path.
 - If alerted via Slack, use the _Acknowledge_ button once you take ownership; use _Escalate_ to trigger the next-level workflow when needed. (Buttons point to in-progress automation—confirm they are wired before relying on them.)
+- Quickly inspect recent events with the CLI if you do not have filesystem access: `secwatch incidents list --directory /var/security_incidents`.
+- Narrow incident review with filters when needed, e.g. `secwatch incidents list --severity high --since 2025-11-01T00:00:00`.
+- Prefer a visual overview? Launch the dashboard (requires `secwatch[web]`): `secwatch dashboard --directory /var/security_incidents`.
 
 ## 2. Initial Triage
 

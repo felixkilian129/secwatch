@@ -1,0 +1,5 @@
+secwatch (0.1.0-1) unstable; urgency=medium
+
+  * Initial package skeleton for SecWatch agent.
+
+ -- SecWatch Team <security@example.com>  Thu, 06 Nov 2025 12:00:00 +0000

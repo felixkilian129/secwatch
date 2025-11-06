@@ -32,6 +32,16 @@ python -m secwatch.main --config path\to\secwatch.yaml
 - `config/`: Sample configuration files and detector library.
 - `tests/`: Pytest-based unit tests and fixtures.
 
+## CLI Usage
+
+- Start the agent: `secwatch run --config path\to\secwatch.yaml` (default when no subcommand is provided).
+- Inspect incidents directory: `secwatch incidents list --directory C:\path\to\incidents`.
+- Filter examples:
+  - `secwatch incidents list --severity high --since 2025-11-01T00:00:00`
+  - `secwatch incidents list --format json --directory /var/security_incidents`
+- View a specific incident (JSON): `secwatch incidents show INCIDENT_ID --directory C:\path\to\incidents --format json`.
+- Launch web dashboard (requires `pip install secwatch[web]`): `secwatch dashboard --host 0.0.0.0 --port 8000 --directory /var/security_incidents`.
+
 ## Local Development
 
 - Install development dependencies: `python -m pip install -e .[dev]`
@@ -41,3 +51,16 @@ python -m secwatch.main --config path\to\secwatch.yaml
 ## Packaging
 
 SecWatch is distributed as a standard Python package. The `secwatch` console script is declared in `pyproject.toml`, enabling `python -m pip install .` to expose the CLI.
+
+- Docker image: `packaging/build_docker.sh` builds an image tagged with the current version.
+- Debian package: `packaging/build_deb.sh` prepares `.deb` artifacts (requires Debian packaging toolchain).
+- See `docs/packaging.md` for detailed instructions and release checklist.
+
+## Roadmap Highlights
+
+- Incident dashboard to visualise recent activity and drill into stored incidents.
+- Slack ack/escalate buttons wired to automation endpoints (ticketing/paging).
+- Release automation: CI builds & publishes Docker + Debian artifacts on tags.
+- Packaging polish for publishing to internal registries/repositories.
+
+More details: `docs/roadmap.md`. (Prometheus/telemetry integration intentionally deferred.)

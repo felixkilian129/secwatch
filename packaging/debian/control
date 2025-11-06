@@ -1,0 +1,15 @@
+Source: secwatch
+Section: python
+Priority: optional
+Maintainer: SecWatch Team <security@example.com>
+Build-Depends: debhelper-compat (= 13), dh-python, python3, pybuild-plugin-pyproject
+Standards-Version: 4.6.2
+Homepage: https://github.com/Lucifer66609/secwatch
+Rules-Requires-Root: no
+
+Package: secwatch
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends}, python3-fastapi, python3-uvicorn
+Description: On-host security screening agent for web servers
+ SecWatch monitors web server logs, detects suspicious activity, issues
+ alerts, and coordinates containment actions such as automated IP bans.

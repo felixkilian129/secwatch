@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+create_user() {
+    if ! id secwatch >/dev/null 2>&1; then
+        adduser --system --home /opt/secwatch --group --shell /usr/sbin/nologin secwatch
+    fi
+}
+
+case "$1" in
+    configure)
+        create_user
+        install -d -o secwatch -g secwatch -m 750 /var/security_incidents
+        if [ ! -f /etc/secwatch.yaml ]; then
+            install -o secwatch -g secwatch -m 640 /usr/share/secwatch/config/secwatch.yaml.example /etc/secwatch.yaml
+        fi
+        chmod 750 /usr/share/secwatch/tools/secwatch-*.sh || true
+        ;;
+esac
+
+# Enable systemd unit if available
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable secwatch.service >/dev/null 2>&1 || true
+fi
+
+exit 0

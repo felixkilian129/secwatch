@@ -61,6 +61,26 @@
    sudo systemctl status secwatch
    sudo journalctl -u secwatch -n 50
    ```
+9. **Operational checks**
+   ```bash
+   # List latest incidents for quick validation
+   secwatch incidents list --directory /var/security_incidents --limit 5
+   # Only show high severity this week
+   secwatch incidents list --directory /var/security_incidents --severity high --since "$(date -Is -d '7 days ago')"
+   # Launch dashboard locally (requires web extra dependencies)
+   secwatch dashboard --directory /var/security_incidents --host 0.0.0.0 --port 8000
+   ```
+
+### Installing from Debian Package
+
+If you built the `.deb` via `packaging/build_deb.sh`:
+
+```bash
+sudo dpkg -i secwatch_<version>_all.deb
+sudo systemctl enable --now secwatch
+```
+
+The package creates the service account, incident directory, installs the systemd unit, and drops the example config at `/etc/secwatch.yaml` (only if missing).
 
 ## Optional Integrations
 

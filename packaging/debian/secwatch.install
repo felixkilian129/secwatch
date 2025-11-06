@@ -1,0 +1,5 @@
+config/secwatch.yaml.example usr/share/secwatch/config/
+config/detectors.yaml usr/share/secwatch/config/
+tools/secwatch-ban.sh usr/share/secwatch/tools/
+tools/secwatch-unban.sh usr/share/secwatch/tools/
+systemd/secwatch.service lib/systemd/system/

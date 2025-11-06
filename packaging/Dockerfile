@@ -6,16 +6,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /opt/secwatch
 
-COPY pyproject.toml README.md ./
-COPY src ./src
-COPY config ./config
-
-RUN pip install --upgrade pip && \
-    pip install -e . && \
-    adduser --system --home /opt/secwatch --no-create-home secwatch && \
+RUN addgroup --system secwatch && \
+    adduser --system --ingroup secwatch --home /opt/secwatch secwatch && \
     mkdir -p /var/security_incidents && \
     chown secwatch:secwatch /var/security_incidents
 
+COPY pyproject.toml README.md ./
+COPY src ./src
+
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir ".[web]"
+
+COPY config ./config
+RUN cp config/secwatch.yaml.example /etc/secwatch.yaml && \
+    chown secwatch:secwatch /etc/secwatch.yaml
+
 USER secwatch
 
-CMD ["python", "-m", "secwatch.main", "--config", "/etc/secwatch.yaml"]
+ENTRYPOINT ["secwatch"]
+CMD ["run", "--config", "/etc/secwatch.yaml"]
