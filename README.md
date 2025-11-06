@@ -15,15 +15,27 @@ SecWatch is an on-host security screening agent that monitors web server logs, d
 
 ```shell
 python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -e .[dev]
-python -m pytest
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m pip install -e .[dev,web]
+python -m pytest                  # Optional: python -m flake8 src tests
 ```
 
 Copy `config/secwatch.yaml.example` to your desired location, adjust the log paths, alert channels, and ban command helpers, then run:
 
 ```shell
-python -m secwatch.main --config path\to\secwatch.yaml
+secwatch run --config path/to/secwatch.yaml
+```
+
+Browse incidents from the CLI:
+
+```shell
+secwatch incidents list --directory /var/security_incidents --severity high --since 2025-11-01T00:00:00
+```
+
+Or launch the web dashboard (requires `[web]` extras):
+
+```shell
+secwatch dashboard --directory /var/security_incidents --host 0.0.0.0 --port 8000
 ```
 
 ## Project Layout
@@ -54,7 +66,7 @@ SecWatch is distributed as a standard Python package. The `secwatch` console scr
 
 - Docker image: `packaging/build_docker.sh` builds an image tagged with the current version.
 - Debian package: `packaging/build_deb.sh` prepares `.deb` artifacts (requires Debian packaging toolchain).
-- See `docs/packaging.md` for detailed instructions and release checklist.
+- See `docs/packaging.md` and the full `docs/install.md` guide for detailed instructions and release checklist.
 
 ## Roadmap Highlights
 
@@ -64,3 +76,13 @@ SecWatch is distributed as a standard Python package. The `secwatch` console scr
 - Packaging polish for publishing to internal registries/repositories.
 
 More details: `docs/roadmap.md`. (Prometheus/telemetry integration intentionally deferred.)
+
+---
+
+## Additional Documentation
+
+- `docs/install.md` – Full installation guide (source, Docker, Debian).
+- `docs/deploy.md` – Operational deployment checklist.
+- `docs/incident_playbook.md` – On-call / incident response workflow.
+- `docs/packaging.md` – Packaging pipeline and release process.
+- `docs/architecture.md` – High-level design overview.
