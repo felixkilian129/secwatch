@@ -1,0 +1,15 @@
+# Default SecWatch configuration example.
+# Copy this file to /etc/secwatch.yaml and adjust values for your environment.
+
+logfile: /var/log/apache2/access.log
+errorlog: /var/log/apache2/error.log
+incident_dir: /var/security_incidents
+ban_command: /usr/local/bin/secwatch-ban.sh
+unban_command: /usr/local/bin/secwatch-unban.sh
+ban_ttl_seconds: 3600
+alert:
+  email: admin@example.com
+  slack_webhook: ""
+  webhook_url: ""
+detectors_config: config/detectors.yaml
+log_level: INFO

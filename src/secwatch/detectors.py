@@ -1,0 +1,177 @@
+"""Detection rules and engine for SecWatch."""
+
+from __future__ import annotations
+
+import collections
+import dataclasses
+import logging
+import re
+import time
+from typing import Any, Callable, Deque, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass
+class RuleConfig:
+    name: str
+    threshold: int
+    window_seconds: int = 300
+    cooldown_seconds: Optional[int] = None
+    pattern: Optional[str] = None
+    status_codes: Optional[List[int]] = None
+    description: str = ""
+    severity: str = "medium"
+
+
+@dataclasses.dataclass
+class RuleState:
+    events: Deque[float] = dataclasses.field(default_factory=collections.deque)
+    last_alert: Optional[float] = None
+
+
+class DetectorRule:
+    """Base class for specific detection rule behavior."""
+
+    def __init__(self, config: RuleConfig) -> None:
+        self.config = config
+        self.state: Dict[str, RuleState] = {}
+
+    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def _get_state(self, key: str) -> RuleState:
+        if key not in self.state:
+            self.state[key] = RuleState()
+        return self.state[key]
+
+    def _window_cleanup(self, state: RuleState, now: float) -> None:
+        window = self.config.window_seconds
+        while state.events and now - state.events[0] > window:
+            state.events.popleft()
+
+    def _is_cooldown_active(self, state: RuleState, now: float) -> bool:
+        cooldown = self.config.cooldown_seconds or self.config.window_seconds
+        return state.last_alert is not None and now - state.last_alert < cooldown
+
+    def _build_incident(self, entry: Dict[str, Any], hits: int, now: float) -> Dict[str, Any]:
+        timestamp = entry.get("timestamp")
+        iso_timestamp = None
+        if timestamp:
+            iso_timestamp = timestamp.isoformat()
+        else:
+            iso_timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+
+        return {
+            "rule": self.config.name,
+            "severity": self.config.severity,
+            "summary": f"{self.config.name} triggered for {entry.get('ip')}",
+            "description": self.config.description,
+            "ip": entry.get("ip"),
+            "hits": hits,
+            "timestamp": iso_timestamp,
+            "entry": entry,
+        }
+
+
+class PatternRule(DetectorRule):
+    """Detect repeated pattern matches in request fields."""
+
+    def __init__(self, config: RuleConfig, matcher: Callable[[Dict[str, Any]], bool]) -> None:
+        super().__init__(config)
+        self.matcher = matcher
+
+    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+        ip = entry.get("ip")
+        if not ip or not self.matcher(entry):
+            return None
+
+        state = self._get_state(ip)
+        state.events.append(now)
+        self._window_cleanup(state, now)
+
+        if len(state.events) >= self.config.threshold and not self._is_cooldown_active(state, now):
+            state.last_alert = now
+            return self._build_incident(entry, len(state.events), now)
+
+        return None
+
+
+class StatusRule(DetectorRule):
+    """Detect bursts of specific HTTP status codes."""
+
+    def __init__(self, config: RuleConfig) -> None:
+        super().__init__(config)
+        self.status_codes = set(config.status_codes or [])
+
+    def evaluate(self, entry: Dict[str, Any], now: float) -> Optional[Dict[str, Any]]:
+        ip = entry.get("ip")
+        status = entry.get("status")
+        if not ip or status not in self.status_codes:
+            return None
+
+        state = self._get_state(ip)
+        state.events.append(now)
+        self._window_cleanup(state, now)
+
+        if len(state.events) >= self.config.threshold and not self._is_cooldown_active(state, now):
+            state.last_alert = now
+            return self._build_incident(entry, len(state.events), now)
+
+        return None
+
+
+class DetectorEngine:
+    """Evaluate log entries against configured rules."""
+
+    def __init__(self, configs: List[Dict[str, Any]], *, clock: Optional[Callable[[], float]] = None) -> None:
+        self.rules: List[DetectorRule] = []
+        self.clock = clock or time.time
+        for cfg in configs:
+            rule = self._build_rule(cfg)
+            if rule:
+                self.rules.append(rule)
+
+    def _build_rule(self, cfg: Dict[str, Any]) -> Optional[DetectorRule]:
+        try:
+            config = RuleConfig(
+                name=cfg["name"],
+                threshold=int(cfg.get("threshold", 1)),
+                window_seconds=int(cfg.get("window_seconds", 300)),
+                cooldown_seconds=int(cfg["cooldown_seconds"]) if cfg.get("cooldown_seconds") else None,
+                pattern=cfg.get("pattern"),
+                status_codes=cfg.get("status_codes"),
+                description=cfg.get("description", ""),
+                severity=cfg.get("severity", "medium"),
+            )
+        except KeyError as exc:
+            logger.error("Invalid detector configuration: missing %s", exc)
+            return None
+
+        if config.pattern:
+            try:
+                regex = re.compile(config.pattern, re.IGNORECASE)
+            except re.error:
+                logger.error("Invalid regex for rule %s", config.name)
+                return None
+
+            def matcher(entry: Dict[str, Any], *, _regex=regex) -> bool:
+                request = entry.get("request") or ""
+                return bool(_regex.search(request))
+
+            return PatternRule(config, matcher)
+
+        if config.status_codes:
+            return StatusRule(config)
+
+        logger.error("Unsupported rule configuration for %s", config.name)
+        return None
+
+    def check(self, entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+        now = self.clock()
+        incidents: List[Dict[str, Any]] = []
+        for rule in self.rules:
+            incident = rule.evaluate(entry, now)
+            if incident:
+                incidents.append(incident)
+        return incidents

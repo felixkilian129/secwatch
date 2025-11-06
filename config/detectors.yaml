@@ -1,0 +1,19 @@
+# Baseline detectors used by SecWatch. Tune thresholds per environment.
+
+- name: suspicious_path
+  description: Detect attempts to access known sensitive files.
+  pattern: "(\\.env|phpinfo\\.php|composer(\\.json)?|config(\\.php)?|server\\.js|\\.git|wp-login\\.php)"
+  threshold: 1
+  window_seconds: 300
+
+- name: suspicious_status
+  description: Burst of server-side errors from same IP.
+  status_codes: [500, 502, 503]
+  threshold: 5
+  window_seconds: 120
+
+- name: brute_force_login
+  description: Repeated login attempts on common CMS paths.
+  pattern: "(wp-login\\.php|administrator/index\\.php|user/login)"
+  threshold: 10
+  window_seconds: 600
