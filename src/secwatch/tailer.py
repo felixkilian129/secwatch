@@ -1,3 +1,4 @@
+# Creator: Felix
 """File tailing utilities for SecWatch."""
 
 from __future__ import annotations

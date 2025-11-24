@@ -1,3 +1,4 @@
+# Creator: Felix
 """Detection rules and engine for SecWatch."""
 
 from __future__ import annotations
@@ -23,6 +24,10 @@ class RuleConfig:
     description: str = ""
     severity: str = "medium"
     field: str = "request"
+    model_path: Optional[str] = None
+    score_threshold: float = 0.65
+    feature_set: Optional[List[str]] = None
+    device: Optional[str] = None
 
 
 @dataclasses.dataclass
@@ -155,6 +160,56 @@ class StatusRule(DetectorRule):
         return None
 
 
+class MLRule(DetectorRule):
+    """Anomaly detector backed by a PyTorch model."""
+
+    def __init__(
+        self,
+        config: RuleConfig,
+        model_runner: "MLModelRunner",
+        extractor: "RequestFeatureExtractor",
+    ) -> None:
+        super().__init__(config)
+        self.model_runner = model_runner
+        self.extractor = extractor
+
+    def evaluate(
+        self,
+        entry: Dict[str, Any],
+        now: float,
+    ) -> Optional[Dict[str, Any]]:
+        ip = entry.get("ip")
+        if not ip:
+            return None
+
+        features = self.extractor.extract(entry)
+        score = self.model_runner.score(features)
+        if score < self.model_runner.threshold:
+            return None
+
+        state = self._get_state(ip)
+        state.events.append(now)
+        self._window_cleanup(state, now)
+
+        exceeded_threshold = len(state.events) >= self.config.threshold
+        cooldown = self._is_cooldown_active(state, now)
+        if exceeded_threshold and not cooldown:
+            state.last_alert = now
+            incident = self._build_incident(entry, len(state.events), now)
+            incident["ml_score"] = round(score, 4)
+            incident["ml_features"] = dict(features.values)
+            incident["rule_type"] = "ml"
+            incident["model_path"] = (
+                str(self.model_runner.model_path)
+                if self.model_runner.model_path
+                else None
+            )
+            incident["summary"] = f"{incident['summary']} (ml_score={score:.2f})"
+            return incident
+
+        return None
+
+
 class DetectorEngine:
     """Evaluate log entries against configured rules."""
 
@@ -172,6 +227,11 @@ class DetectorEngine:
                 self.rules.append(rule)
 
     def _build_rule(self, cfg: Dict[str, Any]) -> Optional[DetectorRule]:
+        is_ml_rule = bool(
+            cfg.get("model_path")
+            or cfg.get("use_ml")
+            or str(cfg.get("type", "")).lower() == "ml"
+        )
         try:
             config = RuleConfig(
                 name=cfg["name"],
@@ -187,10 +247,33 @@ class DetectorEngine:
                 description=cfg.get("description", ""),
                 severity=cfg.get("severity", "medium"),
                 field=str(cfg.get("field", "request")),
+                model_path=cfg.get("model_path"),
+                score_threshold=float(cfg.get("score_threshold", 0.65)),
+                feature_set=cfg.get("feature_set"),
+                device=cfg.get("device"),
             )
         except KeyError as exc:
             logger.error("Invalid detector configuration: missing %s", exc)
             return None
+
+        if is_ml_rule:
+            try:
+                from .ml import MLModelRunner, RequestFeatureExtractor
+            except ImportError:
+                logger.error(
+                    "PyTorch is not installed; skipping ML rule %s",
+                    config.name,
+                )
+                return None
+
+            extractor = RequestFeatureExtractor(config.feature_set)
+            runner = MLModelRunner(
+                config.model_path,
+                len(extractor.feature_names),
+                threshold=config.score_threshold,
+                device=config.device,
+            )
+            return MLRule(config, runner, extractor)
 
         if config.pattern:
             try:

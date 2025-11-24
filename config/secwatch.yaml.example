@@ -15,3 +15,10 @@ alert:
   slack_escalate_url: ""
 detectors_config: config/detectors.yaml
 log_level: INFO
+ml:
+  enabled: true
+  model_path: models/secwatch_anomaly.pt
+  score_threshold: 0.7
+  window_seconds: 120
+  cooldown_seconds: 600
+  severity: high

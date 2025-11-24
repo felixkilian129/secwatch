@@ -1,3 +1,4 @@
+# Creator: Felix
 """Command-line interface for SecWatch."""
 
 from __future__ import annotations
@@ -128,6 +129,10 @@ def _build_parser() -> argparse.ArgumentParser:
         default=8000,
         help="Port to listen on (default: %(default)s)",
     )
+    dashboard_parser.add_argument(
+        "--config",
+        help="Path to secwatch.yaml to allow GUI editing",
+    )
 
     return parser
 
@@ -180,7 +185,10 @@ def _handle_dashboard(args: argparse.Namespace) -> int:
         )
         return 2
 
-    app = dashboard_module.create_app(args.directory)
+    app = dashboard_module.create_app(
+        args.directory,
+        config_path=args.config,
+    )
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

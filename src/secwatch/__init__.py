@@ -1,3 +1,4 @@
+# Creator: Felix
 """
 SecWatch package initialization.
 

@@ -1,3 +1,4 @@
+# Creator: Felix
 from secwatch.notifier import Notifier, SEVERITY_COLORS
 
 

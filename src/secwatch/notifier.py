@@ -1,3 +1,4 @@
+# Creator: Felix
 """Notification helpers for SecWatch."""
 
 from __future__ import annotations

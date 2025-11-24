@@ -1,3 +1,4 @@
+# Creator: Felix
 """SecWatch agent entrypoint."""
 
 from __future__ import annotations
@@ -107,19 +108,90 @@ class SecWatchAgent:
     ) -> Iterable[Dict[str, Any]]:
         detectors = config.get("detectors")
         if detectors:
-            return detectors
+            return self._apply_ml_overrides(detectors, config)
 
         detectors_path = resolve_path(
             config_path,
             config.get("detectors_config"),
         )
         if detectors_path and detectors_path.exists():
-            return load_yaml(detectors_path)  # type: ignore[return-value]
+            loaded = load_yaml(detectors_path)  # type: ignore[assignment]
+            return self._apply_ml_overrides(loaded, config)
 
         LOGGER.warning(
             "No detectors configured; SecWatch will not raise incidents"
         )
         return []
+
+    @staticmethod
+    def _apply_ml_overrides(
+        detectors: Iterable[Dict[str, Any]],
+        config: Dict[str, Any],
+    ) -> Iterable[Dict[str, Any]]:
+        ml_cfg = config.get("ml") or {}
+        detectors_list = list(detectors)
+        if not ml_cfg:
+            return detectors_list
+
+        ml_enabled = ml_cfg.get("enabled", True)
+        overrides = {
+            key: ml_cfg[key]
+            for key in (
+                "model_path",
+                "score_threshold",
+                "feature_set",
+                "cooldown_seconds",
+                "window_seconds",
+                "severity",
+                "threshold",
+                "description",
+                "name",
+            )
+            if key in ml_cfg
+        }
+
+        updated: list[Dict[str, Any]] = []
+        ml_seen = False
+        for detector in detectors_list:
+            is_ml_rule = bool(
+                str(detector.get("type", "")).lower() == "ml"
+                or detector.get("model_path")
+            )
+            if is_ml_rule:
+                ml_seen = True
+                if not ml_enabled:
+                    continue
+                merged = {**detector, **overrides}
+                merged.setdefault("type", "ml")
+                updated.append(merged)
+                continue
+            updated.append(detector)
+
+        if ml_enabled and not ml_seen:
+            base_rule = {
+                "name": overrides.get("name", "ml_anomaly"),
+                "type": "ml",
+                "description": overrides.get(
+                    "description",
+                    "PyTorch anomaly detection on access metadata.",
+                ),
+                "model_path": overrides.get(
+                    "model_path",
+                    "models/secwatch_anomaly.pt",
+                ),
+                "score_threshold": overrides.get("score_threshold", 0.65),
+                "threshold": int(overrides.get("threshold", 1)),
+                "window_seconds": int(overrides.get("window_seconds", 120)),
+                "cooldown_seconds": int(
+                    overrides.get("cooldown_seconds", 600)
+                ),
+                "severity": overrides.get("severity", "high"),
+            }
+            if overrides.get("feature_set"):
+                base_rule["feature_set"] = overrides["feature_set"]
+            updated.append(base_rule)
+
+        return updated
 
     def start(self) -> None:
         LOGGER.info("SecWatch agent starting")

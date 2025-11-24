@@ -1,3 +1,4 @@
+# Creator: Felix
 from secwatch.detectors import DetectorEngine
 
 

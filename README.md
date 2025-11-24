@@ -7,16 +7,18 @@ SecWatch is an on-host security screening agent that monitors web server logs, d
 - Real-time parsing of web access logs with rotation awareness.
 - Pluggable detection rules (regex-based and status burst detection).
 - Incident storage in JSON for easy ingestion into central systems.
-- Notification helpers for email, Slack (Block Kit with severity colour coding + ack/escalate buttons—links currently placeholders), or generic webhooks.
+- Notification helpers for email, Slack (Block Kit with severity colour coding plus ack/escalate buttons; links currently placeholders), or generic webhooks.
 - Severity-tagged alerts for faster triage and prioritisation.
 - Optional automated containment via configurable ban/unban commands.
+- Optional PyTorch anomaly detector (install with `secwatch[ml]`).
+- Dashboard with inline settings editor when launched with `--config`.
 
 ## Quick Start
 
 ```shell
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-python -m pip install -e .[dev,web]
+python -m pip install -e .[dev,web,ml]
 python -m pytest                  # Optional: python -m flake8 src tests
 ```
 
@@ -32,11 +34,17 @@ Browse incidents from the CLI:
 secwatch incidents list --directory /var/security_incidents --severity high --since 2025-11-01T00:00:00
 ```
 
-Or launch the web dashboard (requires `[web]` extras):
+Or launch the web dashboard (requires `[web]` extras; use `--config` to unlock settings editing):
 
 ```shell
-secwatch dashboard --directory /var/security_incidents --host 0.0.0.0 --port 8000
+secwatch dashboard --directory /var/security_incidents --host 0.0.0.0 --port 8000 --config config/secwatch.yaml
 ```
+
+## Machine Learning Detector
+
+- Keep the `ml` block enabled in `config/secwatch.yaml` (or via the dashboard settings pane) and ensure the `ml_anomaly` rule remains in `config/detectors.yaml`.
+- The ML rule consumes request metadata (status, request length, path depth, query usage, user agent length) and scores it using a PyTorch model. A lightweight baseline model is bundled; place your own TorchScript or state_dict at `models/secwatch_anomaly.pt` to override.
+- Tune `ml.score_threshold` (0-1), `ml.window_seconds`, and `ml.cooldown_seconds` to make alerts stricter or more permissive. Install dependencies with `python -m pip install -e .[ml]`.
 
 ## Project Layout
 

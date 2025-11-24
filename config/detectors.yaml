@@ -68,3 +68,27 @@
   threshold: 2
   window_seconds: 300
   severity: medium
+
+- name: ml_anomaly
+  type: ml
+  description: Lightweight PyTorch anomaly scoring on access metadata.
+  model_path: models/secwatch_anomaly.pt
+  score_threshold: 0.7
+  threshold: 1
+  window_seconds: 120
+  cooldown_seconds: 600
+  severity: high
+  feature_set:
+    - request_length
+    - status
+    - is_error
+    - is_server_error
+    - path_depth
+    - has_query
+    - query_arg_count
+    - user_agent_length
+    - referrer_length
+    - method_get
+    - method_post
+    - method_other
+    - hour_of_day
