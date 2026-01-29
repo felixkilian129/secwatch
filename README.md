@@ -2,6 +2,15 @@
 
 SecWatch is an on-host security screening agent that monitors web server logs, detects suspicious activity, and enforces containment actions such as IP bans while archiving incidents for later forensics.
 
+- **PROJECT STATUS: DEVELOPMENT / NOT PRODUCTION-READY**
+-
+- SecWatch is an experimental on-host security agent.
+- It has **not undergone extensive real-world testing** and may cause
+- unintended disruptions (e.g. self-bans) if misconfigured.
+-
+- **Do not deploy on production systems without careful review.**
+
+
 ## Features
 
 - Real-time parsing of web access logs with rotation awareness.
